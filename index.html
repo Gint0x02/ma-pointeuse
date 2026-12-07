@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#183c32">
+<title>Ma pointeuse</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f2;color:#202b26;font-family:Arial,sans-serif}
+header{background:#183c32;color:white;padding:22px 16px}
+header h1{margin:0;font-size:25px}
+header p{margin:6px 0 0;color:#d4e4dc}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;border-radius:13px;padding:17px;margin-bottom:15px;box-shadow:0 2px 8px #0000000c}
+h2{font-size:18px;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#edf4ef;border-radius:10px;padding:13px}
+.stat small{display:block;color:#52665b;margin-bottom:7px}
+.stat strong{font-size:21px;color:#183c32}
+button{border:0;border-radius:8px;padding:12px 14px;background:#1d6049;color:white;font-weight:bold;cursor:pointer;margin:3px}
+button.secondary{background:#e5eee8;color:#183c32}
+button.danger{background:#a33b36}
+input,select{width:100%;padding:11px;border:1px solid #ccd6cf;border-radius:8px;margin:5px 0 12px;font-size:16px;background:white}
+label{font-size:13px;font-weight:bold;color:#46564d}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+.entry{border-top:1px solid #e5eae6;padding:12px 0;display:flex;justify-content:space-between;gap:10px}
+.entry small{display:block;color:#68776e;margin-top:4px}
+.muted{color:#68776e;font-size:13px}
+@media(max-width:450px){.stats{grid-template-columns:1fr 1fr}.stat strong{font-size:18px}}
+</style>
+</head>
+<body>
+<header>
+<h1>⏱ Ma pointeuse</h1>
+<p>Mon suivi personnel des heures et des repos</p>
+</header>
+<main>
+<section class="card">
+<h2>Mon tableau de bord</h2>
+<div class="stats">
+<div class="stat"><small>Objectif hebdomadaire</small><strong>37 h 30</strong></div>
+<div class="stat"><small>Heures comptées cette semaine</small><strong id="week">0 h</strong></div>
+<div class="stat"><small>Solde de la semaine</small><strong id="balance">0 h</strong></div>
+<div class="stat"><small>Total annuel comptabilisé</small><strong id="year">0 h</strong></div>
+<div class="stat"><small>Objectif annuel</small><strong>1 584 h</strong></div>
+<div class="stat"><small>Reste annuel</small><strong id="remaining">1 584 h</strong></div>
+</div>
+<p class="muted">Les heures assimilées (CP, RTTE et RTTS) sont incluses dans les compteurs. Les heures réellement travaillées restent distinguées pour les primes.</p>
+</section>
+
+<section class="card">
+<h2>Pointage du jour</h2>
+<p id="clockStatus" class="muted">Aucun pointage en cours.</p>
+<div class="actions">
+<button onclick="clockIn()">Arrivée</button>
+<button class="secondary" onclick="pauseStart()">Début pause</button>
+<button class="secondary" onclick="pauseEnd()">Reprise</button>
+<button class="danger" onclick="clockOut()">Départ</button>
+</div>
+<p class="muted">Le pointage est enregistré sur cet appareil. Vérifie les heures avant de valider ta journée.</p>
+</section>
+
+<section class="card">
+<h2>Ajouter une journée manuellement</h2>
+<form id="dayForm">
+<label>Date</label>
+<input type="date" id="date" required>
+<label>Type de journée</label>
+<select id="type">
+<option value="Travail">Travail</option>
+<option value="CP">Congés payés (CP)</option>
+<option value="RTTE">RTTE</option>
+<option value="RTTS">RTTS</option>
+<option value="Férié">Jour férié</option>
+<option value="Maladie">Maladie</option>
+<option value="Absence">Absence</option>
+<option value="Autre">Autre</option>
+</select>
+<label>Heures à comptabiliser dans les compteurs</label>
+<input type="number" id="hours" min="0" max="24" step="0.01" value="7.5">
+<label>Heures réellement travaillées (pour les primes)</label>
+<input type="number" id="worked" min="0" max="24" step="0.01" value="7.5">
+<label>Heure de début (facultatif, pour les heures de nuit)</label>
+<input type="time" id="start">
+<label>Heure de fin (facultatif)</label>
+<input type="time" id="end">
+<label>Durée de pause en minutes</label>
+<input type="number" id="break" min="0" max="600" value="30">
+<button type="submit">Enregistrer la journée</button>
+</form>
+<p class="muted">Pour un jour férié non travaillé, saisis les heures à créditer dans le compteur. Cela permet d'appliquer ta règle des 6 jours sans ajouter de fausses heures réellement travaillées.</p>
+</section>
+
+<section class="card">
+<h2>Mes compteurs RTTE / RTTS</h2>
+<label>Solde initial RTTE (jours)</label>
+<input type="number" id="rte" step="0.5" value="0">
+<label>Solde initial RTTS (jours)</label>
+<input type="number" id="rts" step="0.5" value="0">
+<p class="muted">Les journées saisies en RTTE ou RTTS sont déduites automatiquement des soldes initiaux.</p>
+<div class="stats">
+<div class="stat"><small>RTTE restant</small><strong id="rteLeft">0</strong></div>
+<div class="stat"><small>RTTS restant</small><strong id="rtsLeft">0</strong></div>
+</div>
+</section>
+
+<section class="card">
+<h2>Mes journées enregistrées</h2>
+<div id="entries"></div>
+<div class="actions">
+<button class="secondary" onclick="exportCSV()">Exporter en CSV</button>
+<button class="secondary" onclick="backup()">Sauvegarder</button>
+<button class="secondary" onclick="document.getElementById('restoreFile').click()">Restaurer</button>
+<input type="file" id="restoreFile" accept=".json" hidden onchange="restore(event)">
+</div>
+</section>
+</main>
+<script>
+const KEY='maPointeuseV3';
+let data=JSON.parse(localStorage.getItem(KEY)||'{"days":[],"rte":0,"rts":0,"clock":null}');
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+$('date').value=today();
+$('rte').value=data.rte||0;
+$('rts').value=data.rts||0;
+
+function save(){
+ data.rte=Number($('rte').value)||0;
+ data.rts=Number($('rts').value)||0;
+ localStorage.setItem(KEY,JSON.stringify(data));
+ render();
+}
+function hoursText(n){return (Math.round(n*100)/100).toLocaleString('fr-FR')+' h'}
+function weekStart(date){
+ let d=new Date(date+'T12:00:00');
+ let day=(d.getDay()+6)%7;
+ d.setDate(d.getDate()-day);
+ return d.toISOString().slice(0,10);
+}
+function counted(d){return Number(d.hours)||0}
+function render(){
+ let now=today(), ws=weekStart(now), year=now.slice(0,4);
+ let w=data.days.filter(d=>weekStart(d.date)===ws).reduce((s,d)=>s+counted(d),0);
+ let y=data.days.filter(d=>d.date.startsWith(year)).reduce((s,d)=>s+counted(d),0);
+ $('week').textContent=hoursText(w);
+ $('balance').textContent=(w-37.5>=0?'+':'')+hoursText(w-37.5);
+ $('year').textContent=hoursText(y);
+ $('remaining').textContent=hoursText(1584-y);
+ let usedRte=data.days.filter(d=>d.type==='RTTE').length;
+ let usedRts=data.days.filter(d=>d.type==='RTTS').length;
+ $('rteLeft').textContent=(Number(data.rte)-usedRte)+' jour(s)';
+ $('rtsLeft').textContent=(Number(data.rts)-usedRts)+' jour(s)';
+ $('entries').innerHTML=data.days.length?data.days.slice().sort((a,b)=>b.date.localeCompare(a.date)).map((d,i)=>`
+ <div class="entry"><div><b>${d.date} – ${d.type}</b>
+ <small>Compteur : ${hoursText(counted(d))} · Réel : ${hoursText(Number(d.worked)||0)}</small></div>
+ <button class="danger" onclick="removeDay('${d.id}')">Supprimer</button></div>`).join(''):'<p class="muted">Aucune journée enregistrée.</p>';
+ $('clockStatus').textContent=data.clock?'Pointage commencé à '+data.clock.start+(data.clock.pause?' · En pause':''):'Aucun pointage en cours.';
+}
+$('dayForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ let type=$('type').value;
+ data.days.push({
+ id:String(Date.now()),date:$('date').value,type,
+ hours:Number($('hours').value)||0,
+ worked:Number($('worked').value)||0,
+ start:$('start').value,end:$('end').value,
+ pause:Number($('break').value)||0
+ });
+ save();e.target.reset();$('date').value=today();
+});
+function removeDay(id){
+ if(confirm('Supprimer cette journée ?')){data.days=data.days.filter(d=>d.id!==id);save();}
+}
+function clockIn(){
+ if(data.clock)return alert('Un pointage est déjà en cours.');
+ data.clock={start:new Date().toISOString(),pause:null,paused:0};
+ save();
+}
+function pauseStart(){
+ if(!data.clock||data.clock.pause)return alert('Impossible de démarrer la pause.');
+ data.clock.pause=new Date().toISOString();save();
+}
+function pauseEnd(){
+ if(!data.clock||!data.clock.pause)return alert('Aucune pause en cours.');
+ data.clock.paused+=(Date.now()-new Date(data.clock.pause).getTime())/60000;
+ data.clock.pause=null;save();
+}
+function clockOut(){
+ if(!data.clock)return alert('Aucun pointage en cours.');
+ if(data.clock.pause)pauseEnd();
+ let c=data.clock, start=new Date(c.start), end=new Date();
+ let mins=(end-start)/60000-(c.paused||0);
+ let total=Math.max(0,mins/60);
+ let date=c.start.slice(0,10);
+ data.days.push({id:String(Date.now()),date,type:'Travail',
+ hours:Math.round(total*100)/100,worked:Math.round(total*100)/100,
+ start:c.start.slice(11,16),end:end.toTimeString().slice(0,5),pause:Math.round(c.paused||0)});
+ data.clock=null;save();
+ alert('Journée enregistrée : '+hoursText(total)+'. Vérifie la pause et les heures.');
+}
+function exportCSV(){
+ let rows=[['Date','Type','Heures compteur','Heures réellement travaillées','Début','Fin','Pause minutes']];
+ data.days.forEach(d=>rows.push([d.date,d.type,d.hours,d.worked,d.start||'',d.end||'',d.pause||0]));
+ let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\n');
+ download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'ma-pointeuse.csv');
+}
+function backup(){
+ download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'sauvegarde-ma-pointeuse.json');
+}
+function restore(e){
+ let f=e.target.files[0];if(!f)return;
+ let reader=new FileReader();
+ reader.onload=()=>{try{let x=JSON.parse(reader.result);if(!Array.isArray(x.days))throw Error();data=x;save();alert('Sauvegarde restaurée.');}catch(err){alert('Fichier de sauvegarde invalide.');}};
+ reader.readAsText(f);
+}
+function download(blob,name){
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);
+}
+$('rte').addEventListener('change',save);
+$('rts').addEventListener('change',save);
+render();
+</script>
+</body>
+</html>
